@@ -41,4 +41,15 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     /** RF15 — quantidade de pedidos em um status no período. */
     long countByRestauranteIdAndStatusAndDataHoraBetween(Long restauranteId, StatusPedido status,
                                                         LocalDateTime inicio, LocalDateTime fim);
+
+    /** RF14 — pedidos recebidos pelo restaurante no período, do mais recente ao mais antigo. */
+    List<Pedido> findByRestauranteIdAndDataHoraBetweenOrderByDataHoraDesc(Long restauranteId,
+                                                                         LocalDateTime inicio, LocalDateTime fim);
+
+    /** RF12 — entregas atribuídas a um entregador. */
+    List<Pedido> findByEntregadorIdOrderByDataHoraDesc(Long entregadorId);
+
+    boolean existsByRestauranteId(Long restauranteId);
+
+    boolean existsByEnderecoEntregaId(Long enderecoId);
 }

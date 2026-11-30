@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+  <title>SaborJá — Painel do restaurante</title>
+</head>
+<body>
+<header id="topo"></header>
+<main>
+  <div class="cabecalho-pagina">
+    <div><h1>Painel do restaurante</h1><p class="suave">Gerencie cardápio, pedidos e dados do seu restaurante.</p></div>
+    <div class="acoes">
+      <select id="sel-restaurante" style="min-width:220px"></select>
+      <button id="btn-novo-restaurante" class="secundario">+ Novo restaurante</button>
+    </div>
+  </div>
+
+  <div id="cartao-restaurante" class="cartao oculto" style="margin-bottom:1rem"></div>
+
+  <div id="area-abas" class="oculto">
+    <div class="abas" style="max-width:480px">
+      <button type="button" class="ativa" data-aba="pedidos">Pedidos</button>
+      <button type="button" data-aba="cardapio">Cardápio</button>
+      <button type="button" data-aba="dados">Dados</button>
+    </div>
+
+    <!-- Pedidos recebidos (RF09, RF10, RF12, RF14) -->
+    <section data-painel="pedidos">
+      <div class="filtros">
+        <select id="filtro-status">
+          <option value="">Todos os status</option>
+          <option value="CRIADO">Aguardando confirmação</option>
+          <option value="CONFIRMADO">Confirmados</option>
+          <option value="EM_PREPARO">Em preparo</option>
+          <option value="SAIU_PARA_ENTREGA">Saiu para entrega</option>
+          <option value="ENTREGUE">Entregues</option>
+          <option value="CANCELADO">Cancelados</option>
+        </select>
+        <input type="date" id="filtro-inicio" title="Data inicial">
+        <input type="date" id="filtro-fim" title="Data final">
+        <button id="btn-atualizar-pedidos" class="secundario" style="flex:0 0 auto">↻ Atualizar</button>
+      </div>
+      <div id="lista-pedidos" class="grade"></div>
+    </section>
+
+    <!-- Cardápio: CRUD de produtos (RF06) -->
+    <section data-painel="cardapio" class="oculto">
+      <div class="duas-colunas">
+        <div class="cartao">
+          <table>
+            <thead><tr><th>Produto</th><th class="numero">Preço</th><th>Disponível</th><th class="numero">Ações</th></tr></thead>
+            <tbody id="tabela-produtos"></tbody>
+          </table>
+        </div>
+        <aside class="cartao fixo">
+          <h2 id="titulo-produto">Novo produto</h2>
+          <form id="form-produto">
+            <div class="campo"><label>Nome</label><input name="nome" required maxlength="100"></div>
+            <div class="campo"><label>Descrição</label><textarea name="descricao" rows="3" maxlength="500"></textarea></div>
+            <div class="campo"><label>Preço (R$)</label><input name="preco" type="number" step="0.01" min="0.01" required></div>
+            <div class="campo"><label>URL da imagem</label><input name="imagemUrl" type="url" maxlength="255"></div>
+            <label class="checkbox" style="margin-bottom:.8rem"><input type="checkbox" name="disponivel" checked> Disponível no cardápio</label>
+            <div class="acoes"><button type="submit">Salvar produto</button>
+              <button type="button" class="secundario" id="btn-limpar-produto">Limpar</button></div>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <section data-painel="dados" class="oculto"></section>
+  </div>
+
+  <!-- Formulário de restaurante (criação e edição — RF04, RF05) -->
+  <template id="tpl-form-restaurante">
+    <div class="cartao">
+      <h2 class="titulo-form-restaurante">Dados do restaurante</h2>
+      <form class="form-restaurante">
+        <div class="linha">
+          <div class="campo"><label>Nome fantasia</label><input name="nomeFantasia" required maxlength="120"></div>
+          <div class="campo"><label>CNPJ</label><input name="cnpj" required maxlength="18" placeholder="00.000.000/0000-00"></div>
+          <div class="campo"><label>Telefone</label><input name="telefone" maxlength="20"></div>
+        </div>
+        <div class="linha">
+          <div class="campo"><label>Taxa de entrega (R$)</label><input name="taxaEntrega" type="number" step="0.01" min="0" required></div>
+          <div class="campo"><label>Tempo médio de preparo (min)</label><input name="tempoMedioPreparoMin" type="number" min="1" required></div>
+        </div>
+        <h3 style="margin-top:.5rem">Endereço</h3>
+        <div class="linha">
+          <div class="campo"><label>Logradouro</label><input name="logradouro" required maxlength="150"></div>
+          <div class="campo"><label>Número</label><input name="numero" required maxlength="10"></div>
+          <div class="campo"><label>Complemento</label><input name="complemento" maxlength="80"></div>
+        </div>
+        <div class="linha">
+          <div class="campo"><label>Bairro</label><input name="bairro" required maxlength="80"></div>
+          <div class="campo"><label>Cidade</label><input name="cidade" required maxlength="80"></div>
+          <div class="campo"><label>UF</label><input name="uf" required maxlength="2"></div>
+          <div class="campo"><label>CEP</label><input name="cep" required maxlength="9"></div>
+        </div>
+        <h3 style="margin-top:.5rem">Categorias</h3>
+        <div class="categorias acoes" style="margin-bottom:1rem"></div>
+        <div class="acoes">
+          <button type="submit">Salvar restaurante</button>
+          <button type="button" class="perigo btn-excluir-restaurante oculto">Excluir restaurante</button>
+        </div>
+      </form>
+    </div>
+  </template>
+  <div id="area-novo-restaurante"></div>
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+(function () {
+  const S = SaborJa;
+  const { api, esc, moeda, toast, erro, comBotao, lerFormulario, preencherFormulario } = S;
+  S.exigirLogin(['RESTAURANTE']);
+
+  const sel = document.getElementById('sel-restaurante');
+  const areaAbas = document.getElementById('area-abas');
+  const areaNovo = document.getElementById('area-novo-restaurante');
+  let restaurantes = [];
+  let categorias = [];
+  let atual = null;
+  let produtos = [];
+  let produtoEditando = null;
+  let entregadores = [];
+
+  // ---------- Restaurantes ----------
+  async function carregarRestaurantes(idSelecionar) {
+    restaurantes = await api.get('/api/v1/restaurantes/meus');
+    sel.innerHTML = restaurantes.map((r) => '<option value="' + r.id + '">' + esc(r.nomeFantasia) + '</option>').join('');
+    sel.classList.toggle('oculto', restaurantes.length === 0);
+    if (restaurantes.length === 0) {
+      mostrarFormNovo();
+      return;
+    }
+    const alvo = restaurantes.find((r) => r.id === idSelecionar) || restaurantes.find((r) => atual && r.id === atual.id) || restaurantes[0];
+    sel.value = alvo.id;
+    selecionar(alvo);
+  }
+
+  function selecionar(r) {
+    atual = r;
+    areaNovo.innerHTML = '';
+    areaAbas.classList.remove('oculto');
+    desenharCartao();
+    desenharFormDados();
+    carregarPedidos().catch(erro);
+    carregarProdutos().catch(erro);
+  }
+
+  function desenharCartao() {
+    const r = atual;
+    const c = document.getElementById('cartao-restaurante');
+    c.classList.remove('oculto');
+    c.innerHTML = '<div class="pedido-cabecalho"><div class="restaurante-topo"><div class="emoji-capa">' + S.emojiRestaurante(r) +
+      '</div><div><h2>' + esc(r.nomeFantasia) + '</h2><div class="suave pequeno">' + esc(r.endereco.formatado) + '</div>' +
+      '<div class="meta"><span>CNPJ ' + esc(r.cnpj) + '</span><span>🛵 ' + moeda(r.taxaEntrega) + '</span><span>🕒 ' +
+      r.tempoMedioPreparoMin + ' min</span><span>' + (r.notaMedia ? '⭐ ' + r.notaMedia.toFixed(1) : 'Sem avaliações') +
+      '</span></div></div></div><div style="text-align:right">' +
+      (r.aberto ? '<span class="etiqueta ok">Aberto para pedidos</span>' : '<span class="etiqueta erro">Fechado</span>') +
+      '<div style="margin-top:.5rem"><button id="btn-abertura">' + (r.aberto ? 'Fechar restaurante' : 'Abrir restaurante') +
+      '</button></div></div></div>';
+    const b = document.getElementById('btn-abertura');
+    b.addEventListener('click', () => comBotao(b, async () => {
+      atual = await api.patch('/api/v1/restaurantes/' + r.id + '/abertura', { aberto: !r.aberto });
+      restaurantes = restaurantes.map((x) => (x.id === atual.id ? atual : x));
+      desenharCartao();
+      toast(atual.aberto ? 'Restaurante aberto.' : 'Restaurante fechado.');
+    }));
+  }
+
+  function criarFormRestaurante(dest, restaurante) {
+    dest.innerHTML = '';
+    dest.appendChild(document.getElementById('tpl-form-restaurante').content.cloneNode(true));
+    const form = dest.querySelector('form');
+    dest.querySelector('.titulo-form-restaurante').textContent = restaurante ? 'Dados do restaurante' : 'Cadastrar restaurante';
+    const ids = new Set(restaurante ? restaurante.categorias.map((c) => c.id) : []);
+    form.querySelector('.categorias').innerHTML = categorias.map((c) => '<label class="checkbox"><input type="checkbox" data-categoria="' +
+      c.id + '"' + (ids.has(c.id) ? ' checked' : '') + '> ' + esc(c.nome) + '</label>').join('');
+    if (restaurante) {
+      preencherFormulario(form, Object.assign({}, restaurante, restaurante.endereco));
+      const excluir = form.querySelector('.btn-excluir-restaurante');
+      excluir.classList.remove('oculto');
+      excluir.addEventListener('click', () => {
+        if (!confirm('Excluir ' + restaurante.nomeFantasia + ' e todo o cardápio?')) return;
+        comBotao(excluir, async () => {
+          await api.del('/api/v1/restaurantes/' + restaurante.id);
+          toast('Restaurante excluído.');
+          atual = null;
+          areaAbas.classList.add('oculto');
+          document.getElementById('cartao-restaurante').classList.add('oculto');
+          await carregarRestaurantes();
+        });
+      });
+    }
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const d = lerFormulario(form);
+      const corpo = {
+        nomeFantasia: d.nomeFantasia, cnpj: d.cnpj, telefone: d.telefone,
+        taxaEntrega: d.taxaEntrega, tempoMedioPreparoMin: d.tempoMedioPreparoMin,
+        endereco: { logradouro: d.logradouro, numero: d.numero, complemento: d.complemento, bairro: d.bairro,
+          cidade: d.cidade, uf: d.uf, cep: d.cep },
+        categoriaIds: [...form.querySelectorAll('[data-categoria]:checked')].map((c) => Number(c.dataset.categoria)),
+      };
+      comBotao(ev.submitter, async () => {
+        const salvo = restaurante
+          ? await api.put('/api/v1/restaurantes/' + restaurante.id, corpo)
+          : await api.post('/api/v1/restaurantes', corpo);
+        toast(restaurante ? 'Dados atualizados.' : 'Restaurante cadastrado! Ele começa fechado.');
+        await carregarRestaurantes(salvo.id);
+      });
+    });
+  }
+
+  function desenharFormDados() {
+    criarFormRestaurante(document.querySelector('[data-painel="dados"]'), atual);
+  }
+
+  function mostrarFormNovo() {
+    areaAbas.classList.add('oculto');
+    document.getElementById('cartao-restaurante').classList.add('oculto');
+    criarFormRestaurante(areaNovo, null);
+    areaNovo.scrollIntoView({ behavior: 'smooth' });
+  }
+  document.getElementById('btn-novo-restaurante').addEventListener('click', mostrarFormNovo);
+  sel.addEventListener('change', () => selecionar(restaurantes.find((r) => r.id === Number(sel.value))));
+
+  // ---------- Abas ----------
+  document.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-aba]').forEach((x) => x.classList.toggle('ativa', x === b));
+    document.querySelectorAll('[data-painel]').forEach((p) => p.classList.toggle('oculto', p.dataset.painel !== b.dataset.aba));
+  }));
+
+  // ---------- Pedidos ----------
+  async function carregarPedidos() {
+    if (!atual) return;
+    const p = new URLSearchParams();
+    const status = document.getElementById('filtro-status').value;
+    const inicio = document.getElementById('filtro-inicio').value;
+    const fim = document.getElementById('filtro-fim').value;
+    if (status) p.set('status', status);
+    if (inicio) p.set('inicio', inicio);
+    if (fim) p.set('fim', fim);
+    const [pedidos, disponiveis] = await Promise.all([
+      api.get('/api/v1/restaurantes/' + atual.id + '/pedidos?' + p),
+      // TODO (issue "Módulo Entregadores"): GET /api/v1/entregadores/disponiveis ainda não existe na API
+      api.get('/api/v1/entregadores/disponiveis').catch(() => []),
+    ]);
+    entregadores = disponiveis;
+    const lista = document.getElementById('lista-pedidos');
+    lista.innerHTML = pedidos.length === 0 ? '<div class="cartao vazio">Nenhum pedido encontrado.</div>'
+      : pedidos.map(cartaoPedido).join('');
+  }
+
+  function cartaoPedido(p) {
+    const pg = p.pagamento;
+    const pago = pg.status === 'APROVADO' || pg.forma === 'DINHEIRO';
+    const acoes = [];
+    if (p.status === 'CRIADO') {
+      if (pago) acoes.push(botao(p.id, 'CONFIRMADO', 'Confirmar pedido'));
+      else acoes.push('<span class="suave pequeno">Aguardando pagamento do cliente</span>',
+        '<button class="pequeno secundario" data-pagar="' + p.id + '">Registrar pagamento</button>');
+    }
+    if (p.status === 'CONFIRMADO') acoes.push(botao(p.id, 'EM_PREPARO', 'Iniciar preparo'));
+    if (p.status === 'EM_PREPARO') {
+      acoes.push('<select data-sel-entregador="' + p.id + '" style="width:auto"><option value="">Escolher entregador…</option>' +
+        entregadores.map((e) => '<option value="' + e.id + '"' + (e.id === p.entregadorId ? ' selected' : '') + '>' +
+          esc(e.nome) + ' (' + esc(e.veiculo) + ')</option>').join('') + '</select>',
+        '<button class="pequeno secundario" data-atribuir="' + p.id + '">Atribuir</button>');
+      if (p.entregadorId) acoes.push(botao(p.id, 'SAIU_PARA_ENTREGA', 'Saiu para entrega'));
+    }
+    if (['CRIADO', 'CONFIRMADO', 'EM_PREPARO'].includes(p.status)) {
+      acoes.push('<button class="pequeno perigo" data-cancelar="' + p.id + '">Cancelar</button>');
+    }
+    return '<div class="cartao"><div class="pedido-cabecalho"><div><h3>Pedido #' + p.id + ' · ' + esc(p.clienteNome) +
+      '</h3><div class="suave pequeno">' + S.dataHora(p.dataHora) + ' · ' + esc(p.enderecoEntrega) + '</div></div>' +
+      '<div style="text-align:right">' + S.etiquetaStatus(p.status) + '<div style="margin-top:.3rem">' +
+      S.etiquetaPagamento(pg) + '</div></div></div>' +
+      '<ul style="margin:.6rem 0;padding-left:1.1rem">' + p.itens.map((i) => '<li>' + i.quantidade + '× ' + esc(i.produtoNome) +
+        (i.observacao ? ' <span class="suave">(' + esc(i.observacao) + ')</span>' : '') + '</li>').join('') + '</ul>' +
+      (p.observacao ? '<p class="pequeno">📝 ' + esc(p.observacao) + '</p>' : '') +
+      '<div class="pedido-cabecalho"><b>Total ' + moeda(p.valorTotal) + '</b>' +
+      (p.entregadorNome ? '<span class="pequeno">🛵 ' + esc(p.entregadorNome) + '</span>' : '') + '</div>' +
+      (acoes.length ? '<div class="acoes" style="margin-top:.75rem;align-items:center">' + acoes.join('') + '</div>' : '') +
+      (p.avaliacao ? '<p class="pequeno">Avaliação: ' + '★'.repeat(p.avaliacao.nota) + ' ' + esc(p.avaliacao.comentario || '') + '</p>' : '') +
+      '</div>';
+  }
+  function botao(id, status, texto) {
+    return '<button class="pequeno" data-status="' + status + '" data-id="' + id + '">' + esc(texto) + '</button>';
+  }
+
+  document.getElementById('lista-pedidos').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    let acao;
+    if (b.dataset.status) {
+      acao = () => api.patch('/api/v1/pedidos/' + b.dataset.id + '/status', { status: b.dataset.status });
+    } else if (b.dataset.pagar) {
+      acao = () => api.patch('/api/v1/pedidos/' + b.dataset.pagar + '/pagamento', { status: 'APROVADO' });
+    } else if (b.dataset.atribuir) {
+      const escolhido = document.querySelector('[data-sel-entregador="' + b.dataset.atribuir + '"]').value;
+      if (!escolhido) { toast('Escolha um entregador.', true); return; }
+      acao = () => api.patch('/api/v1/pedidos/' + b.dataset.atribuir + '/entregador', { entregadorId: Number(escolhido) });
+    } else if (b.dataset.cancelar) {
+      if (!confirm('Cancelar o pedido #' + b.dataset.cancelar + '? Pagamentos aprovados serão estornados.')) return;
+      acao = () => api.post('/api/v1/pedidos/' + b.dataset.cancelar + '/cancelamento');
+    } else {
+      return;
+    }
+    comBotao(b, async () => { await acao(); toast('Pedido atualizado.'); await carregarPedidos(); });
+  });
+  ['filtro-status', 'filtro-inicio', 'filtro-fim'].forEach((id) =>
+    document.getElementById(id).addEventListener('change', () => carregarPedidos().catch(erro)));
+  const btnAtualizar = document.getElementById('btn-atualizar-pedidos');
+  btnAtualizar.addEventListener('click', () => comBotao(btnAtualizar, carregarPedidos));
+
+  // ---------- Cardápio ----------
+  const formProduto = document.getElementById('form-produto');
+  async function carregarProdutos() {
+    produtos = await api.get('/api/v1/restaurantes/' + atual.id + '/produtos?incluirIndisponiveis=true');
+    document.getElementById('tabela-produtos').innerHTML = produtos.length === 0
+      ? '<tr><td colspan="4" class="vazio">Nenhum produto cadastrado.</td></tr>'
+      : produtos.map((p) => '<tr><td><b>' + esc(p.nome) + '</b><div class="suave pequeno">' + esc(p.descricao || '') + '</div></td>' +
+          '<td class="numero">' + moeda(p.preco) + '</td>' +
+          '<td><label class="checkbox"><input type="checkbox" data-disponivel="' + p.id + '"' + (p.disponivel ? ' checked' : '') + '>' +
+          (p.disponivel ? 'Sim' : 'Não') + '</label></td>' +
+          '<td class="numero"><div class="acoes" style="justify-content:flex-end">' +
+          '<button class="pequeno secundario" data-editar="' + p.id + '">Editar</button>' +
+          '<button class="pequeno perigo" data-excluir="' + p.id + '">Excluir</button></div></td></tr>').join('');
+  }
+  function limparProduto() {
+    formProduto.reset();
+    produtoEditando = null;
+    document.getElementById('titulo-produto').textContent = 'Novo produto';
+  }
+  document.getElementById('tabela-produtos').addEventListener('click', (ev) => {
+    const t = ev.target;
+    const base = '/api/v1/restaurantes/' + atual.id + '/produtos/';
+    if (t.dataset.disponivel) {
+      comBotao(null, async () => {
+        await api.patch(base + t.dataset.disponivel + '/disponibilidade', { disponivel: t.checked });
+        await carregarProdutos();
+      });
+    } else if (t.dataset.editar) {
+      produtoEditando = Number(t.dataset.editar);
+      preencherFormulario(formProduto, produtos.find((p) => p.id === produtoEditando));
+      document.getElementById('titulo-produto').textContent = 'Editar produto';
+      formProduto.nome.focus();
+    } else if (t.dataset.excluir && confirm('Excluir este produto?')) {
+      comBotao(t, async () => {
+        await api.del(base + t.dataset.excluir);
+        toast('Produto excluído.');
+        if (produtoEditando === Number(t.dataset.excluir)) limparProduto();
+        await carregarProdutos();
+      });
+    }
+  });
+  formProduto.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const d = lerFormulario(formProduto);
+    const base = '/api/v1/restaurantes/' + atual.id + '/produtos';
+    comBotao(ev.submitter, async () => {
+      if (produtoEditando) await api.put(base + '/' + produtoEditando, d); else await api.post(base, d);
+      toast(produtoEditando ? 'Produto atualizado.' : 'Produto cadastrado.');
+      limparProduto();
+      await carregarProdutos();
+    });
+  });
+  document.getElementById('btn-limpar-produto').addEventListener('click', limparProduto);
+
+  api.get('/api/v1/categorias').then((cats) => { categorias = cats; return carregarRestaurantes(); }).catch(erro);
+})();
+</script>
+</body>
+</html>

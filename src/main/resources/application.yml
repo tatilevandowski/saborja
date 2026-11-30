@@ -10,9 +10,36 @@ spring:
         format_sql: true
         jdbc:
           time_zone: America/Sao_Paulo
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+  mvc:
+    problemdetails:
+      enabled: true
 
 server:
   port: ${PORT:8080}
+
+# Documentação OpenAPI 3 / Swagger UI (RNF13)
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    persist-authorization: true
+
+saborja:
+  jwt:
+    # Segredo HMAC (mín. 32 caracteres) lido de variável de ambiente (RNF10)
+    secret: ${JWT_SECRET}
+    expiracao-minutos: 120   # token expira em 2 horas (RNF08)
+  cors:
+    # Origens do front-end separadas por vírgula; "*" libera qualquer origem (o token vai no cabeçalho)
+    origens: ${CORS_ORIGENS:*}
 
 ---
 # Perfil de desenvolvimento: H2 em memória, schema recriado a cada execução
@@ -32,6 +59,12 @@ spring:
     hibernate:
       ddl-auto: create-drop
     show-sql: true
+
+# Em desenvolvimento há um segredo padrão para facilitar a execução local; em produção use JWT_SECRET.
+saborja:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-segredo-saborja-nao-usar-em-producao-123456}
+  dados-demo: true   # carrega usuários, restaurantes e cardápios de exemplo
 
 ---
 # Perfil de produção: PostgreSQL; credenciais vêm de variáveis de ambiente (RNF10)

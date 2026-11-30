@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+  <title>SaborJá — Meus pedidos</title>
+</head>
+<body>
+<header id="topo"></header>
+<main style="max-width:860px">
+  <div class="cabecalho-pagina">
+    <div><h1>Meus pedidos</h1><p class="suave">Acompanhe o status, pague e avalie seus pedidos.</p></div>
+    <button id="btn-atualizar" class="secundario">↻ Atualizar</button>
+  </div>
+  <div id="lista-pedidos" class="grade"></div>
+  <div style="text-align:center;margin-top:1rem"><button id="btn-mais" class="secundario oculto">Carregar mais</button></div>
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+(function () {
+  const S = SaborJa;
+  const { api, esc, moeda, toast, erro, comBotao } = S;
+  S.exigirLogin(['CLIENTE']);
+
+  const ETAPAS = ['CRIADO', 'CONFIRMADO', 'EM_PREPARO', 'SAIU_PARA_ENTREGA', 'ENTREGUE'];
+  const CANCELAVEIS = ['CRIADO', 'CONFIRMADO', 'EM_PREPARO'];
+  const lista = document.getElementById('lista-pedidos');
+  const btnMais = document.getElementById('btn-mais');
+  const destaque = Number(new URLSearchParams(location.search).get('novo'));
+  let pedidos = [];
+  let pagina = 0;
+
+  async function carregar(acrescentar) {
+    pagina = acrescentar ? pagina + 1 : 0;
+    const resp = await api.get('/api/v1/pedidos?page=' + pagina + '&size=10');
+    pedidos = acrescentar ? pedidos.concat(resp.conteudo) : resp.conteudo;
+    desenhar();
+    btnMais.classList.toggle('oculto', resp.pagina + 1 >= resp.totalPaginas);
+  }
+
+  function desenhar() {
+    if (pedidos.length === 0) {
+      lista.innerHTML = '<div class="cartao vazio">Você ainda não fez pedidos. <a href="restaurantes.html">Ver restaurantes</a></div>';
+      return;
+    }
+    lista.innerHTML = pedidos.map(cartaoPedido).join('');
+  }
+
+  function cartaoPedido(p) {
+    const etapa = ETAPAS.indexOf(p.status);
+    const linhaTempo = p.status === 'CANCELADO' ? '' : '<div class="linha-tempo">' +
+      ETAPAS.map((_, i) => '<div class="' + (i <= etapa ? 'feito' : '') + '"></div>').join('') + '</div>';
+    const pg = p.pagamento;
+    const acoes = [];
+    if (pg && pg.status === 'PENDENTE' && pg.forma !== 'DINHEIRO' && p.status !== 'CANCELADO') {
+      acoes.push('<button class="pequeno" data-acao="pagar" data-id="' + p.id + '">Pagar agora (simulado)</button>');
+      acoes.push('<button class="pequeno secundario" data-acao="recusar" data-id="' + p.id + '">Simular recusa</button>');
+    }
+    if (CANCELAVEIS.includes(p.status)) {
+      acoes.push('<button class="pequeno perigo" data-acao="cancelar" data-id="' + p.id + '">Cancelar pedido</button>');
+    }
+    let avaliacao = '';
+    if (p.avaliacao) {
+      avaliacao = '<p><b>Sua avaliação:</b> ' + '★'.repeat(p.avaliacao.nota) + '☆'.repeat(5 - p.avaliacao.nota) +
+        ' ' + esc(p.avaliacao.comentario || '') + '</p>';
+    } else if (p.status === 'ENTREGUE') {
+      avaliacao = '<form class="form-avaliacao" data-id="' + p.id + '"><b>Avalie este pedido:</b>' +
+        '<div class="estrelas">' + [1, 2, 3, 4, 5].map((n) => '<button type="button" data-nota="' + n + '">★</button>').join('') + '</div>' +
+        '<input type="hidden" name="nota" value="">' +
+        '<div class="linha" style="grid-template-columns:1fr auto"><input name="comentario" maxlength="500" placeholder="Comentário (opcional)">' +
+        '<button type="submit" class="pequeno">Enviar avaliação</button></div></form>';
+    }
+    return '<div class="cartao' + (p.id === destaque ? ' selecionado' : '') + '">' +
+      '<div class="pedido-cabecalho"><div><h3>Pedido #' + p.id + ' · ' + esc(p.restauranteNome) + '</h3>' +
+      '<div class="suave pequeno">' + S.dataHora(p.dataHora) + ' · ' + esc(p.enderecoEntrega) + '</div></div>' +
+      '<div style="text-align:right">' + S.etiquetaStatus(p.status) + '<div style="margin-top:.3rem">' +
+      S.etiquetaPagamento(pg) + '</div></div></div>' + linhaTempo +
+      '<table><tbody>' + p.itens.map((i) => '<tr><td>' + i.quantidade + '× ' + esc(i.produtoNome) +
+        (i.observacao ? ' <span class="suave pequeno">(' + esc(i.observacao) + ')</span>' : '') +
+        '</td><td class="numero">' + moeda(i.subtotal) + '</td></tr>').join('') +
+      '<tr><td class="suave">Taxa de entrega</td><td class="numero suave">' + moeda(p.taxaEntrega) + '</td></tr>' +
+      '<tr><td><b>Total</b></td><td class="numero"><b>' + moeda(p.valorTotal) + '</b></td></tr></tbody></table>' +
+      (p.entregadorNome ? '<p class="pequeno">🛵 Entregador: ' + esc(p.entregadorNome) + '</p>' : '') +
+      (acoes.length ? '<div class="acoes" style="margin-top:.75rem">' + acoes.join('') + '</div>' : '') +
+      avaliacao + '</div>';
+  }
+
+  function substituir(pedido) {
+    pedidos = pedidos.map((p) => (p.id === pedido.id ? pedido : p));
+    desenhar();
+  }
+
+  lista.addEventListener('click', (ev) => {
+    const estrela = ev.target.closest('[data-nota]');
+    if (estrela) {
+      const form = estrela.closest('form');
+      const nota = Number(estrela.dataset.nota);
+      form.nota.value = nota;
+      form.querySelectorAll('[data-nota]').forEach((b) => b.classList.toggle('apagada', Number(b.dataset.nota) > nota));
+      return;
+    }
+    const botao = ev.target.closest('[data-acao]');
+    if (!botao) return;
+    const id = botao.dataset.id;
+    const acoes = {
+      pagar: () => api.patch('/api/v1/pedidos/' + id + '/pagamento', { status: 'APROVADO' }),
+      recusar: () => api.patch('/api/v1/pedidos/' + id + '/pagamento', { status: 'RECUSADO' }),
+      cancelar: () => api.post('/api/v1/pedidos/' + id + '/cancelamento'),
+    };
+    if (botao.dataset.acao === 'cancelar' && !confirm('Cancelar o pedido #' + id + '?')) return;
+    comBotao(botao, async () => {
+      const pedido = await acoes[botao.dataset.acao]();
+      substituir(pedido);
+      toast('Pedido #' + id + ' atualizado.');
+    });
+  });
+
+  lista.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const form = ev.target;
+    if (!form.nota.value) { toast('Escolha de 1 a 5 estrelas.', true); return; }
+    comBotao(ev.submitter, async () => {
+      await api.post('/api/v1/pedidos/' + form.dataset.id + '/avaliacao', {
+        nota: Number(form.nota.value), comentario: form.comentario.value.trim() || null,
+      });
+      toast('Obrigado pela avaliação!');
+      substituir(await api.get('/api/v1/pedidos/' + form.dataset.id));
+    });
+  });
+
+  const btnAtualizar = document.getElementById('btn-atualizar');
+  btnAtualizar.addEventListener('click', () => comBotao(btnAtualizar, () => carregar(false)));
+  btnMais.addEventListener('click', () => comBotao(btnMais, () => carregar(true)));
+  carregar(false).catch(erro);
+})();
+</script>
+</body>
+</html>
