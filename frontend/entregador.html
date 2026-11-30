@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+  <title>SaborJá — Minhas entregas</title>
+</head>
+<body>
+<header id="topo"></header>
+<main style="max-width:760px">
+  <div class="cartao vazio">
+    <div class="emoji-capa">🚧</div>
+    <h1>Minhas entregas</h1>
+    <p>Esta tela ainda está em desenvolvimento. Consulte a issue correspondente no GitHub.</p>
+    <p class="suave pequeno">Escopo: Cadastro do entregador (CPF, veículo e placa), disponibilidade e lista de entregas com os botões <b>Retirei o pedido</b> e <b>Confirmar entrega</b>.</p>
+  </div>
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  // TODO (issue no GitHub): implementar a tela consumindo a API REST.
+  SaborJa.exigirLogin(['ENTREGADOR']);
+</script>
+</body>
+</html>

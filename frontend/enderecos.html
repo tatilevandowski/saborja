@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+  <title>SaborJá — Endereços</title>
+</head>
+<body>
+<header id="topo"></header>
+<main>
+  <div class="cabecalho-pagina">
+    <div><h1>Meus endereços</h1><p class="suave">Cadastre, edite e remova endereços de entrega.</p></div>
+  </div>
+  <div class="duas-colunas">
+    <section class="cartao">
+      <table>
+        <thead><tr><th>Endereço</th><th></th><th class="numero">Ações</th></tr></thead>
+        <tbody id="tabela-enderecos"></tbody>
+      </table>
+    </section>
+    <aside class="cartao fixo">
+      <h2 id="titulo-form">Novo endereço</h2>
+      <form id="form-endereco">
+        <div class="campo"><label>Logradouro</label><input name="logradouro" required maxlength="150"></div>
+        <div class="linha">
+          <div class="campo"><label>Número</label><input name="numero" required maxlength="10"></div>
+          <div class="campo"><label>Complemento</label><input name="complemento" maxlength="80"></div>
+        </div>
+        <div class="campo"><label>Bairro</label><input name="bairro" required maxlength="80"></div>
+        <div class="linha">
+          <div class="campo"><label>Cidade</label><input name="cidade" required maxlength="80"></div>
+          <div class="campo" style="max-width:80px"><label>UF</label><input name="uf" required maxlength="2" pattern="[A-Za-z]{2}"></div>
+        </div>
+        <div class="campo"><label>CEP</label><input name="cep" required maxlength="9" placeholder="00000-000"></div>
+        <label class="checkbox" style="margin-bottom:.8rem"><input type="checkbox" name="principal"> Endereço principal</label>
+        <div class="acoes">
+          <button type="submit">Salvar</button>
+          <button type="button" class="secundario" id="btn-limpar">Limpar</button>
+        </div>
+      </form>
+    </aside>
+  </div>
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+(function () {
+  const S = SaborJa;
+  const { api, esc, toast, erro, comBotao, lerFormulario, preencherFormulario } = S;
+  S.exigirLogin(['CLIENTE']);
+
+  const tabela = document.getElementById('tabela-enderecos');
+  const form = document.getElementById('form-endereco');
+  let enderecos = [];
+  let editandoId = null;
+
+  async function carregar() {
+    enderecos = await api.get('/api/v1/enderecos');
+    tabela.innerHTML = enderecos.length === 0
+      ? '<tr><td colspan="3" class="vazio">Nenhum endereço cadastrado.</td></tr>'
+      : enderecos.map((e) => '<tr><td>' + esc(e.formatado) + '</td><td>' +
+          (e.principal ? '<span class="etiqueta ok">Principal</span>'
+            : '<button class="pequeno secundario" data-acao="principal" data-id="' + e.id + '">Tornar principal</button>') +
+          '</td><td class="numero"><div class="acoes" style="justify-content:flex-end">' +
+          '<button class="pequeno secundario" data-acao="editar" data-id="' + e.id + '">Editar</button>' +
+          '<button class="pequeno perigo" data-acao="excluir" data-id="' + e.id + '">Excluir</button></div></td></tr>').join('');
+  }
+
+  function limpar() {
+    form.reset();
+    editandoId = null;
+    document.getElementById('titulo-form').textContent = 'Novo endereço';
+  }
+
+  tabela.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-acao]');
+    if (!b) return;
+    const id = Number(b.dataset.id);
+    if (b.dataset.acao === 'editar') {
+      preencherFormulario(form, enderecos.find((e) => e.id === id));
+      editandoId = id;
+      document.getElementById('titulo-form').textContent = 'Editar endereço';
+      form.logradouro.focus();
+    } else if (b.dataset.acao === 'principal') {
+      comBotao(b, async () => { await api.patch('/api/v1/enderecos/' + id + '/principal'); await carregar(); });
+    } else if (b.dataset.acao === 'excluir' && confirm('Excluir este endereço?')) {
+      comBotao(b, async () => {
+        await api.del('/api/v1/enderecos/' + id);
+        toast('Endereço excluído.');
+        if (editandoId === id) limpar();
+        await carregar();
+      });
+    }
+  });
+
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const dados = lerFormulario(form);
+    const id = editandoId;
+    comBotao(ev.submitter, async () => {
+      if (id) await api.put('/api/v1/enderecos/' + id, dados); else await api.post('/api/v1/enderecos', dados);
+      toast(id ? 'Endereço atualizado.' : 'Endereço cadastrado.');
+      limpar();
+      await carregar();
+    });
+  });
+  document.getElementById('btn-limpar').addEventListener('click', limpar);
+  carregar().catch(erro);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+  <title>SaborJá — Entrar</title>
+</head>
+<body>
+<div class="tela-login">
+  <div class="caixa-login">
+    <div style="text-align:center;margin-bottom:1.25rem">
+      <div class="emoji-capa">🍽️</div>
+      <h1 class="marca" style="font-size:2rem">Sabor<span>Já</span></h1>
+      <p class="suave">Delivery próprio para restaurantes locais</p>
+    </div>
+    <div class="cartao">
+      <div class="abas">
+        <button type="button" class="ativa" data-aba="login">Entrar</button>
+        <button type="button" data-aba="cadastro">Criar conta</button>
+      </div>
+
+      <form id="form-login">
+        <div class="campo"><label for="login-email">E-mail</label>
+          <input id="login-email" name="email" type="email" required autocomplete="username"></div>
+        <div class="campo"><label for="login-senha">Senha</label>
+          <input id="login-senha" name="senha" type="password" required autocomplete="current-password"></div>
+        <button type="submit" style="width:100%">Entrar</button>
+        <div class="contas-demo suave">
+          Contas de demonstração (senha <b>senha123</b>):<br>
+          <button type="button" class="secundario pequeno" data-demo="cliente@saborja.com">Cliente</button>
+          <button type="button" class="secundario pequeno" data-demo="restaurante@saborja.com">Restaurante</button>
+          <button type="button" class="secundario pequeno" data-demo="entregador@saborja.com">Entregador</button>
+          <button type="button" class="secundario pequeno" data-demo="admin@saborja.com">Admin</button>
+        </div>
+      </form>
+
+      <form id="form-cadastro" class="oculto">
+        <div class="campo"><label for="cad-nome">Nome completo</label>
+          <input id="cad-nome" name="nome" required maxlength="120"></div>
+        <div class="campo"><label for="cad-email">E-mail</label>
+          <input id="cad-email" name="email" type="email" required maxlength="150"></div>
+        <div class="linha">
+          <div class="campo"><label for="cad-telefone">Telefone</label>
+            <input id="cad-telefone" name="telefone" maxlength="20" placeholder="(47) 99999-0000"></div>
+          <div class="campo"><label for="cad-perfil">Eu sou</label>
+            <select id="cad-perfil" name="perfil">
+              <option value="CLIENTE">Cliente</option>
+              <option value="RESTAURANTE">Restaurante</option>
+              <option value="ENTREGADOR">Entregador</option>
+            </select></div>
+        </div>
+        <div class="campo"><label for="cad-senha">Senha (mín. 6 caracteres)</label>
+          <input id="cad-senha" name="senha" type="password" required minlength="6" autocomplete="new-password"></div>
+        <button type="submit" style="width:100%">Criar conta e entrar</button>
+      </form>
+    </div>
+
+    <details class="pequeno suave" style="margin-top:1rem">
+      <summary>Configuração da API</summary>
+      <form id="form-api" class="linha" style="margin-top:.5rem;grid-template-columns:1fr auto">
+        <input id="api-url" placeholder="http://localhost:8080">
+        <button type="submit" class="secundario">Salvar</button>
+      </form>
+      <p>Documentação: <a id="link-swagger" target="_blank" rel="noopener">Swagger UI</a></p>
+    </details>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+(function () {
+  const { api, Sessao, Config, PAGINA_INICIAL, toast, erro, lerFormulario, comBotao } = SaborJa;
+
+  if (new URLSearchParams(location.search).get('expirou')) {
+    toast('Sua sessão expirou. Entre novamente.', true);
+  } else if (Sessao.token && Sessao.usuario) {
+    location.href = PAGINA_INICIAL[Sessao.usuario.perfil] || 'restaurantes.html';
+    return;
+  }
+
+  const formLogin = document.getElementById('form-login');
+  const formCadastro = document.getElementById('form-cadastro');
+  document.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-aba]').forEach((x) => x.classList.toggle('ativa', x === b));
+    formLogin.classList.toggle('oculto', b.dataset.aba !== 'login');
+    formCadastro.classList.toggle('oculto', b.dataset.aba !== 'cadastro');
+  }));
+
+  async function entrar(email, senha) {
+    const resp = await api.post('/api/v1/auth/login', { email, senha });
+    Sessao.salvar(resp);
+    location.href = PAGINA_INICIAL[resp.usuario.perfil] || 'restaurantes.html';
+  }
+
+  formLogin.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const d = lerFormulario(formLogin);
+    comBotao(ev.submitter, () => entrar(d.email, d.senha));
+  });
+
+  document.querySelectorAll('[data-demo]').forEach((b) => b.addEventListener('click', () => {
+    document.getElementById('login-email').value = b.dataset.demo;
+    document.getElementById('login-senha').value = 'senha123';
+    comBotao(b, () => entrar(b.dataset.demo, 'senha123'));
+  }));
+
+  formCadastro.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const d = lerFormulario(formCadastro);
+    comBotao(ev.submitter, async () => {
+      await api.post('/api/v1/auth/registro', d);
+      toast('Conta criada!');
+      await entrar(d.email, d.senha);
+    });
+  });
+
+  const campoApi = document.getElementById('api-url');
+  const linkSwagger = document.getElementById('link-swagger');
+  function mostrarApi() {
+    campoApi.value = Config.apiUrl;
+    linkSwagger.href = Config.apiUrl + '/swagger-ui.html';
+  }
+  mostrarApi();
+  document.getElementById('form-api').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    Config.apiUrl = campoApi.value || null;
+    mostrarApi();
+    toast('Endereço da API salvo.');
+  });
+  window.addEventListener('unhandledrejection', (e) => erro(e.reason));
+})();
+</script>
+</body>
+</html>

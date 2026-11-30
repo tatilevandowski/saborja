@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+  <title>SaborJá — Restaurantes</title>
+</head>
+<body>
+<header id="topo"></header>
+<main>
+  <div class="duas-colunas">
+    <section>
+      <!-- Lista de restaurantes -->
+      <div id="vista-lista">
+        <div class="cabecalho-pagina">
+          <div><h1>Restaurantes</h1><p class="suave">Escolha onde pedir hoje.</p></div>
+        </div>
+        <form id="form-filtros" class="filtros">
+          <input name="nome" type="search" placeholder="Buscar pelo nome…">
+          <select name="categoriaId"><option value="">Todas as categorias</option></select>
+          <label class="checkbox"><input type="checkbox" name="apenasAbertos" checked> Somente abertos</label>
+        </form>
+        <div id="lista-restaurantes" class="grade grade-cards"></div>
+        <div style="text-align:center;margin-top:1rem">
+          <button id="btn-mais" class="secundario oculto">Carregar mais</button>
+        </div>
+      </div>
+
+      <!-- Cardápio -->
+      <div id="vista-cardapio" class="oculto">
+        <button id="btn-voltar" class="secundario pequeno" style="margin-bottom:1rem">← Voltar</button>
+        <div id="cabecalho-restaurante" class="cartao" style="margin-bottom:1rem"></div>
+        <div class="cartao"><h2>Cardápio</h2><div id="lista-produtos"></div></div>
+        <div class="cartao" style="margin-top:1rem"><h2>Avaliações</h2><div id="lista-avaliacoes"></div></div>
+      </div>
+    </section>
+
+    <!-- Carrinho -->
+    <aside id="painel-carrinho" class="cartao fixo">
+      <h2>Seu pedido</h2>
+      <p id="carrinho-restaurante" class="suave pequeno"></p>
+      <div id="carrinho-itens"></div>
+      <div id="carrinho-resumo" class="oculto">
+        <div class="resumo-linha"><span>Subtotal</span><span id="res-subtotal"></span></div>
+        <div class="resumo-linha"><span>Taxa de entrega</span><span id="res-taxa"></span></div>
+        <div class="total"><span>Total</span><span id="res-total"></span></div>
+        <form id="form-pedido">
+          <div class="campo"><label for="ped-endereco">Entregar em</label>
+            <select id="ped-endereco" name="enderecoEntregaId" required></select>
+            <a href="enderecos.html" class="pequeno">Gerenciar endereços</a></div>
+          <div class="campo"><label for="ped-forma">Pagamento</label>
+            <select id="ped-forma" name="formaPagamento">
+              <option value="PIX">PIX</option>
+              <option value="CARTAO_CREDITO">Cartão de crédito</option>
+              <option value="CARTAO_DEBITO">Cartão de débito</option>
+              <option value="DINHEIRO">Dinheiro na entrega</option>
+            </select></div>
+          <div class="campo"><label for="ped-obs">Observação</label>
+            <input id="ped-obs" name="observacao" maxlength="255" placeholder="Ex.: interfone quebrado"></div>
+          <button type="submit" style="width:100%">Fazer pedido</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+(function () {
+  const S = SaborJa;
+  const { api, esc, moeda, toast, erro, comBotao } = S;
+  const usuario = S.exigirLogin(['CLIENTE', 'RESTAURANTE', 'ADMIN']);
+  const ehCliente = usuario.perfil === 'CLIENTE';
+  if (!ehCliente) document.getElementById('painel-carrinho').innerHTML =
+    '<h2>Catálogo</h2><p class="suave">Você está vendo o catálogo como ' + esc(usuario.perfil) +
+    '. Somente clientes fazem pedidos.</p>';
+
+  const formFiltros = document.getElementById('form-filtros');
+  const lista = document.getElementById('lista-restaurantes');
+  const btnMais = document.getElementById('btn-mais');
+  let pagina = 0;
+  let restauranteAtual = null;
+  let carrinho = { restaurante: null, itens: [] }; // itens: {produto, quantidade}
+
+  // ---------- Lista de restaurantes ----------
+  async function carregarCategorias() {
+    const cats = await api.get('/api/v1/categorias');
+    formFiltros.categoriaId.insertAdjacentHTML('beforeend',
+      cats.map((c) => '<option value="' + c.id + '">' + esc(c.nome) + '</option>').join(''));
+  }
+
+  async function carregarRestaurantes(acrescentar) {
+    pagina = acrescentar ? pagina + 1 : 0;
+    const p = new URLSearchParams({ page: pagina, size: 12 });
+    if (formFiltros.nome.value.trim()) p.set('nome', formFiltros.nome.value.trim());
+    if (formFiltros.categoriaId.value) p.set('categoriaId', formFiltros.categoriaId.value);
+    p.set('apenasAbertos', formFiltros.apenasAbertos.checked);
+    const resp = await api.get('/api/v1/restaurantes?' + p);
+    const html = resp.conteudo.map(cartaoRestaurante).join('');
+    if (acrescentar) lista.insertAdjacentHTML('beforeend', html); else lista.innerHTML = html;
+    if (!acrescentar && resp.conteudo.length === 0) {
+      lista.innerHTML = '<div class="vazio cartao">Nenhum restaurante encontrado.</div>';
+    }
+    btnMais.classList.toggle('oculto', resp.pagina + 1 >= resp.totalPaginas);
+  }
+
+  function cartaoRestaurante(r) {
+    const nota = r.notaMedia ? '⭐ ' + r.notaMedia.toFixed(1) : 'Sem avaliações';
+    return '<div class="cartao clicavel" data-id="' + r.id + '">' +
+      '<div class="restaurante-topo"><div class="emoji-capa">' + S.emojiRestaurante(r) + '</div>' +
+      '<div><h3>' + esc(r.nomeFantasia) + '</h3>' +
+      '<div class="pequeno suave">' + esc(r.categorias.map((c) => c.nome).join(' · ')) + '</div></div></div>' +
+      '<div class="meta"><span>' + nota + '</span><span>🕒 ' + r.tempoMedioPreparoMin + ' min</span>' +
+      '<span>🛵 ' + moeda(r.taxaEntrega) + '</span></div>' +
+      '<div style="margin-top:.6rem">' + (r.aberto ? '<span class="etiqueta ok">Aberto</span>'
+        : '<span class="etiqueta erro">Fechado</span>') + '</div></div>';
+  }
+
+  lista.addEventListener('click', (ev) => {
+    const card = ev.target.closest('[data-id]');
+    if (card) abrirCardapio(Number(card.dataset.id)).catch(erro);
+  });
+  let espera;
+  formFiltros.addEventListener('input', () => {
+    clearTimeout(espera);
+    espera = setTimeout(() => carregarRestaurantes(false).catch(erro), 300);
+  });
+  formFiltros.addEventListener('submit', (ev) => ev.preventDefault());
+  btnMais.addEventListener('click', () => comBotao(btnMais, () => carregarRestaurantes(true)));
+
+  // ---------- Cardápio ----------
+  async function abrirCardapio(id) {
+    const [r, produtos, avaliacoes] = await Promise.all([
+      api.get('/api/v1/restaurantes/' + id),
+      api.get('/api/v1/restaurantes/' + id + '/produtos'),
+      api.get('/api/v1/restaurantes/' + id + '/avaliacoes'),
+    ]);
+    restauranteAtual = r;
+    document.getElementById('cabecalho-restaurante').innerHTML =
+      '<div class="restaurante-topo"><div class="emoji-capa">' + S.emojiRestaurante(r) + '</div><div>' +
+      '<h1>' + esc(r.nomeFantasia) + '</h1><div class="suave pequeno">' + esc(r.endereco.formatado) + '</div></div></div>' +
+      '<div class="meta"><span>' + (r.notaMedia ? '⭐ ' + r.notaMedia.toFixed(1) : 'Sem avaliações') + '</span>' +
+      '<span>🕒 ' + r.tempoMedioPreparoMin + ' min</span><span>🛵 Entrega ' + moeda(r.taxaEntrega) + '</span>' +
+      (r.telefone ? '<span>📞 ' + esc(r.telefone) + '</span>' : '') +
+      (r.aberto ? '<span class="etiqueta ok">Aberto</span>' : '<span class="etiqueta erro">Fechado no momento</span>') +
+      '</div>';
+    const podeAdicionar = ehCliente && r.aberto;
+    document.getElementById('lista-produtos').innerHTML = produtos.length === 0
+      ? '<p class="vazio">Cardápio vazio.</p>'
+      : produtos.map((p) => '<div class="produto"><div><h3>' + esc(p.nome) + '</h3>' +
+          '<div class="suave pequeno">' + esc(p.descricao || '') + '</div></div>' +
+          '<div style="text-align:right"><div class="preco">' + moeda(p.preco) + '</div>' +
+          (podeAdicionar ? '<button class="pequeno" data-produto="' + p.id + '" style="margin-top:.4rem">Adicionar</button>' : '') +
+          '</div></div>').join('');
+    document.querySelectorAll('[data-produto]').forEach((b) => b.addEventListener('click', () => {
+      adicionar(produtos.find((p) => p.id === Number(b.dataset.produto)));
+    }));
+    document.getElementById('lista-avaliacoes').innerHTML = avaliacoes.length === 0
+      ? '<p class="suave">Ainda sem avaliações.</p>'
+      : avaliacoes.slice(0, 5).map((a) => '<div class="produto"><div><b>' + '★'.repeat(a.nota) + '☆'.repeat(5 - a.nota) +
+          '</b> <span class="suave pequeno">' + esc(a.clienteNome) + ' · ' + S.dataHora(a.dataAvaliacao) + '</span>' +
+          '<div>' + esc(a.comentario || '') + '</div></div></div>').join('');
+    document.getElementById('vista-lista').classList.add('oculto');
+    document.getElementById('vista-cardapio').classList.remove('oculto');
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('btn-voltar').addEventListener('click', () => {
+    document.getElementById('vista-cardapio').classList.add('oculto');
+    document.getElementById('vista-lista').classList.remove('oculto');
+  });
+
+  // ---------- Carrinho ----------
+  function adicionar(produto) {
+    if (carrinho.restaurante && carrinho.restaurante.id !== restauranteAtual.id) {
+      if (!confirm('Seu pedido tem itens de outro restaurante. Deseja esvaziá-lo?')) return;
+      carrinho = { restaurante: null, itens: [] };
+    }
+    carrinho.restaurante = restauranteAtual;
+    const item = carrinho.itens.find((i) => i.produto.id === produto.id);
+    if (item) item.quantidade++; else carrinho.itens.push({ produto, quantidade: 1 });
+    desenharCarrinho();
+    toast(produto.nome + ' adicionado.');
+  }
+
+  function desenharCarrinho() {
+    if (!ehCliente) return;
+    const caixa = document.getElementById('carrinho-itens');
+    const resumo = document.getElementById('carrinho-resumo');
+    document.getElementById('carrinho-restaurante').textContent = carrinho.restaurante ? carrinho.restaurante.nomeFantasia : '';
+    if (carrinho.itens.length === 0) {
+      caixa.innerHTML = '<p class="suave">Seu carrinho está vazio. Escolha um restaurante e adicione itens.</p>';
+      resumo.classList.add('oculto');
+      carrinho.restaurante = null;
+      return;
+    }
+    caixa.innerHTML = carrinho.itens.map((i, idx) => '<div class="carrinho-item"><div>' + esc(i.produto.nome) +
+      '<div class="suave pequeno">' + moeda(i.produto.preco) + '</div></div>' +
+      '<div class="qtd"><button class="secundario pequeno" data-menos="' + idx + '">−</button><b>' + i.quantidade +
+      '</b><button class="secundario pequeno" data-mais="' + idx + '">+</button></div></div>').join('');
+    const subtotal = carrinho.itens.reduce((s, i) => s + Number(i.produto.preco) * i.quantidade, 0);
+    const taxa = Number(carrinho.restaurante.taxaEntrega);
+    document.getElementById('res-subtotal').textContent = moeda(subtotal);
+    document.getElementById('res-taxa').textContent = moeda(taxa);
+    document.getElementById('res-total').textContent = moeda(subtotal + taxa);
+    resumo.classList.remove('oculto');
+  }
+
+  if (ehCliente) {
+    document.getElementById('carrinho-itens').addEventListener('click', (ev) => {
+      const mais = ev.target.dataset.mais, menos = ev.target.dataset.menos;
+      if (mais !== undefined) carrinho.itens[mais].quantidade++;
+      if (menos !== undefined) {
+        carrinho.itens[menos].quantidade--;
+        if (carrinho.itens[menos].quantidade <= 0) carrinho.itens.splice(menos, 1);
+      }
+      desenharCarrinho();
+    });
+
+    document.getElementById('form-pedido').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const f = ev.target;
+      comBotao(ev.submitter, async () => {
+        const pedido = await api.post('/api/v1/pedidos', {
+          restauranteId: carrinho.restaurante.id,
+          enderecoEntregaId: Number(f.enderecoEntregaId.value),
+          formaPagamento: f.formaPagamento.value,
+          observacao: f.observacao.value.trim() || null,
+          itens: carrinho.itens.map((i) => ({ produtoId: i.produto.id, quantidade: i.quantidade })),
+        });
+        carrinho = { restaurante: null, itens: [] };
+        toast('Pedido #' + pedido.id + ' criado!');
+        location.href = 'pedidos.html?novo=' + pedido.id;
+      });
+    });
+
+    api.get('/api/v1/enderecos').then((ends) => {
+      const sel = document.getElementById('ped-endereco');
+      sel.innerHTML = ends.length === 0
+        ? '<option value="">Cadastre um endereço primeiro</option>'
+        : ends.map((e) => '<option value="' + e.id + '">' + esc(e.formatado) + '</option>').join('');
+    }).catch(erro);
+    desenharCarrinho();
+  }
+
+  carregarCategorias().catch(erro);
+  carregarRestaurantes(false).catch(erro);
+})();
+</script>
+</body>
+</html>
