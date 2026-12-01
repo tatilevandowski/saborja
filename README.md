@@ -22,6 +22,15 @@ Pré-requisitos: **JDK 21** e **Maven 3.9+** (Docker só para usar PostgreSQL).
 mvn spring-boot:run
 ```
 
+> **Windows com acento no caminho** (ex.: `C:\...\programação web\...`): o `spring-boot:run` pode
+> falhar com `ClassNotFoundException: br.com.saborja.SaborjaApplication`. Nesse caso gere o jar e
+> execute-o diretamente (ou mova o projeto para um caminho sem acentos):
+>
+> ```bash
+> mvn package -DskipTests
+> java -jar target/saborja-api-0.1.0-SNAPSHOT.jar
+> ```
+
 O perfil `dev` (padrão) usa H2 em memória e carrega **dados de demonstração**: categorias,
 4 restaurantes com cardápio, um pedido entregue e avaliado, e as contas abaixo (senha `senha123`):
 
@@ -61,6 +70,12 @@ mvn test
 - `ApiIntegracaoTest` (`@SpringBootTest` + MockMvc, 8 cenários): Swagger ativo, login JWT (401),
   validação (400), RBAC (401/403), CRUD completo de categorias, produtos e endereços, fluxo do pedido
   até a avaliação, estorno no cancelamento e conflitos (409).
+- `EntregadorApiTest` (`@SpringBootTest` + MockMvc, 5 cenários): endpoints no OpenAPI, cadastro,
+  edição e disponibilidade do entregador, CPF formatado e duplicado (409), um cadastro por usuário
+  (409), placa obrigatória exceto bicicleta (400) e acesso negado a outros perfis (401/403).
+- `AdministracaoApiTest` (`@SpringBootTest` + MockMvc, 6 cenários): escrita de categorias restrita
+  ao ADMIN (401/403), nome duplicado (409), exclusão desvinculando restaurantes, listagem paginada
+  de usuários, conta desativada sem login nem token válido e bloqueio da autodesativação (409).
 
 ### Com PostgreSQL (perfil `prod`)
 
