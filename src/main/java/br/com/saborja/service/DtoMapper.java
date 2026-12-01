@@ -50,6 +50,12 @@ public final class DtoMapper {
                 a.getDataAvaliacao(), a.getPedido().getCliente().getNome());
     }
 
+    public static EntregadorResponse entregador(Entregador e) {
+        Usuario u = e.getUsuario();
+        return new EntregadorResponse(e.getId(), e.getCpf(), e.getVeiculo(), e.getPlaca(), e.getDisponivel(),
+                u.getId(), u.getNome(), u.getTelefone());
+    }
+
     public static PedidoResponse pedido(Pedido p) {
         List<ItemPedidoResponse> itens = p.getItens().stream()
                 .map(i -> new ItemPedidoResponse(i.getId(), i.getProduto().getId(), i.getProduto().getNome(),
