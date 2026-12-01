@@ -1,5 +1,8 @@
+
 package br.com.saborja.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import br.com.saborja.domain.enums.StatusPedido;
 import br.com.saborja.domain.exception.ConflitoException;
 import br.com.saborja.domain.exception.RecursoNaoEncontradoException;
@@ -27,7 +30,6 @@ import java.util.Set;
 
 /**
  * Cadastro de restaurantes, busca pública e pedidos recebidos (RF04, RF07, RF14).
- * TODO (issue "Relatório de vendas"): RF15 — pedidos entregues, faturamento e ticket médio por período.
  */
 @Service
 public class RestauranteService {
@@ -150,6 +152,43 @@ public class RestauranteService {
                 .filter(p -> status == null || p.getStatus() == status)
                 .map(DtoMapper::pedido)
                 .toList();
+    }
+
+    /** RF15 — relatório de vendas dos pedidos entregues no período. */
+    @Transactional(readOnly = true)
+    public RelatorioVendasResponse relatorioVendas(Long id, LocalDate inicio, LocalDate fim) {
+        Restaurante r = carregar(id);
+        Permissoes.exigirResponsavel(r);
+
+        LocalDate hoje = LocalDate.now();
+        LocalDate de = inicio == null ? hoje.withDayOfMonth(1) : inicio;
+        LocalDate ate = fim == null ? hoje : fim;
+
+        if (de.isAfter(ate)) {
+            throw new IllegalArgumentException(
+                    "A data inicial não pode ser posterior à data final.");
+        }
+
+        LocalDateTime dataInicio = de.atStartOfDay();
+        LocalDateTime dataFim = ate.atTime(LocalTime.MAX);
+
+        long quantidade = pedidoRepository.countByRestauranteIdAndStatusAndDataHoraBetween(
+                id, StatusPedido.ENTREGUE, dataInicio, dataFim);
+
+        BigDecimal faturamento = pedidoRepository.somarFaturamento(
+                id, dataInicio, dataFim);
+
+        if (faturamento == null) {
+            faturamento = BigDecimal.ZERO;
+        }
+
+        BigDecimal ticketMedio = quantidade == 0
+                ? BigDecimal.ZERO
+                : faturamento.divide(
+                        BigDecimal.valueOf(quantidade), 2, RoundingMode.HALF_UP);
+
+        return new RelatorioVendasResponse(
+                id, de, ate, quantidade, faturamento, ticketMedio);
     }
 
     public Restaurante carregar(Long id) {
