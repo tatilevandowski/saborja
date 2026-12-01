@@ -58,8 +58,8 @@ mvn test
 ```
 
 - `PersistenciaDominioTest` (`@DataJpaTest`, 7 cenários): mapeamento JPA e regras das entidades.
-- `ApiIntegracaoTest` (`@SpringBootTest` + MockMvc, 7 cenários): Swagger ativo, login JWT (401),
-  validação (400), RBAC (401/403), CRUD completo de produtos e endereços, fluxo do pedido
+- `ApiIntegracaoTest` (`@SpringBootTest` + MockMvc, 8 cenários): Swagger ativo, login JWT (401),
+  validação (400), RBAC (401/403), CRUD completo de categorias, produtos e endereços, fluxo do pedido
   até a avaliação, estorno no cancelamento e conflitos (409).
 
 ### Com PostgreSQL (perfil `prod`)
@@ -85,7 +85,7 @@ Nenhuma credencial fica versionada (RNF10).
 | Endereços | `enderecos.html` | cliente | **CRUD completo** de endereços + endereço principal |
 | Painel do restaurante | `painel.html` | restaurante | **CRUD completo** de produtos e do restaurante, abrir/fechar, pedidos recebidos (confirmar, preparo, atribuir entregador) · 🚧 aba Relatório |
 | Entregas | `entregador.html` | entregador | 🚧 em desenvolvimento: cadastro, disponibilidade, retirar e concluir entregas |
-| Administração | `admin.html` | admin | 🚧 em desenvolvimento: CRUD de categorias, ativar/desativar usuários |
+| Administração | `admin.html` | admin | **CRUD completo** de categorias, ativar/desativar usuários |
 | Meu perfil | `perfil.html` | todos | 🚧 a criar: consultar e editar o próprio perfil |
 
 ## API REST (`/api/v1`)
@@ -97,9 +97,9 @@ remoções retornam `204`.
 | Recurso | Endpoints | Acesso |
 | --- | --- | --- |
 | Autenticação | `POST /auth/login` · `POST /auth/registro` | público |
-| Usuários | `GET`/`PUT /usuarios/me` · 🚧 `GET /usuarios` · `GET /usuarios/{id}` · `PATCH /usuarios/{id}/ativacao` · `DELETE /usuarios/{id}` (exclusão lógica) | logado / ADMIN |
+| Usuários | `GET`/`PUT /usuarios/me` · `GET /usuarios` · `GET /usuarios/{id}` · `PATCH /usuarios/{id}/ativacao` · `DELETE /usuarios/{id}` (exclusão lógica) | logado / ADMIN |
 | Endereços | `GET`/`POST /enderecos` · `GET`/`PUT`/`DELETE /enderecos/{id}` · `PATCH /enderecos/{id}/principal` | CLIENTE (apenas os próprios) |
-| Categorias | `GET /categorias` · `GET /categorias/{id}` · 🚧 `POST` · `PUT /{id}` · `DELETE /{id}` | leitura pública / escrita ADMIN |
+| Categorias | `GET /categorias` · `GET /categorias/{id}` · `POST` · `PUT /{id}` · `DELETE /{id}` | leitura pública / escrita ADMIN |
 | Restaurantes | `GET /restaurantes?nome=&categoriaId=&apenasAbertos=&page=&size=` · `GET /{id}` · `GET /meus` · `POST` · `PUT /{id}` · `DELETE /{id}` · `PATCH /{id}/abertura` · `GET /{id}/avaliacoes` · `GET /{id}/pedidos?status=&inicio=&fim=` · 🚧 `GET /{id}/relatorio-vendas?inicio=&fim=` | leitura pública / escrita do responsável |
 | Produtos | `GET /restaurantes/{id}/produtos[?incluirIndisponiveis=true]` · `GET /{produtoId}` · `POST` · `PUT /{produtoId}` · `PATCH /{produtoId}/disponibilidade` · `DELETE /{produtoId}` | leitura pública / escrita do responsável |
 | Pedidos | `POST /pedidos` · `GET /pedidos` (histórico) · `GET /pedidos/{id}` · `PATCH /{id}/status` · `POST /{id}/cancelamento` · `PATCH /{id}/pagamento` · `PATCH /{id}/entregador` · `POST /{id}/avaliacao` | conforme o papel no pedido |
