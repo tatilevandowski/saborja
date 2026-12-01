@@ -105,4 +105,14 @@ public class RestauranteController {
                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim) {
         return restauranteService.pedidos(id, status, inicio, fim);
     }
+
+    @GetMapping("/{id}/relatorio-vendas")
+    @PreAuthorize("hasAnyRole('RESTAURANTE','ADMIN')")
+    @Operation(summary = "Relatório de vendas dos pedidos entregues no período (RF15)")
+    public RelatorioVendasResponse relatorioVendas(
+            @PathVariable Long id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim) {
+        return restauranteService.relatorioVendas(id, inicio, fim);
+    }
 }

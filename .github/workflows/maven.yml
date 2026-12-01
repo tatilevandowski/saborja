@@ -1,0 +1,29 @@
+
+name: Java with Maven
+
+on:
+  push:
+    branches:
+      - main
+      - feature/issue-4-relatorio-perfil
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Compilar e executar testes
+        run: mvn -B clean verify

@@ -22,10 +22,11 @@
   <div id="cartao-restaurante" class="cartao oculto" style="margin-bottom:1rem"></div>
 
   <div id="area-abas" class="oculto">
-    <div class="abas" style="max-width:480px">
+    <div class="abas" style="max-width:650px">
       <button type="button" class="ativa" data-aba="pedidos">Pedidos</button>
       <button type="button" data-aba="cardapio">Cardápio</button>
       <button type="button" data-aba="dados">Dados</button>
+      <button type="button" data-aba="relatorio">Relatório de vendas</button>
     </div>
 
     <!-- Pedidos recebidos (RF09, RF10, RF12, RF14) -->
@@ -72,6 +73,30 @@
     </section>
 
     <section data-painel="dados" class="oculto"></section>
+
+    <!-- Relatório de vendas (RF15) -->
+    <section data-painel="relatorio" class="oculto">
+      <div class="cartao">
+        <h2>Relatório de vendas</h2>
+        <p class="suave">Consulte o faturamento dos pedidos entregues no período selecionado.</p>
+
+        <div class="filtros">
+          <div class="campo">
+            <label for="relatorio-inicio">Data inicial</label>
+            <input type="date" id="relatorio-inicio">
+          </div>
+          <div class="campo">
+            <label for="relatorio-fim">Data final</label>
+            <input type="date" id="relatorio-fim">
+          </div>
+          <button type="button" id="btn-atualizar-relatorio">Consultar relatório</button>
+        </div>
+
+        <div id="resultado-relatorio" class="grade" style="margin-top:1rem">
+          <p class="suave">Selecione o período e clique em Consultar relatório.</p>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- Formulário de restaurante (criação e edição — RF04, RF05) -->
@@ -152,6 +177,7 @@
     desenharFormDados();
     carregarPedidos().catch(erro);
     carregarProdutos().catch(erro);
+    prepararPeriodoRelatorio();
   }
 
   function desenharCartao() {
@@ -236,6 +262,10 @@
   document.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-aba]').forEach((x) => x.classList.toggle('ativa', x === b));
     document.querySelectorAll('[data-painel]').forEach((p) => p.classList.toggle('oculto', p.dataset.painel !== b.dataset.aba));
+
+    if (b.dataset.aba === 'relatorio') {
+      carregarRelatorio().catch(erro);
+    }
   }));
 
   // ---------- Pedidos ----------
@@ -319,6 +349,65 @@
     document.getElementById(id).addEventListener('change', () => carregarPedidos().catch(erro)));
   const btnAtualizar = document.getElementById('btn-atualizar-pedidos');
   btnAtualizar.addEventListener('click', () => comBotao(btnAtualizar, carregarPedidos));
+
+  // ---------- Relatório de vendas (RF15) ----------
+  function prepararPeriodoRelatorio() {
+    const hoje = new Date();
+    const primeiroDia = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    const formatarData = (data) => {
+      const ano = data.getFullYear();
+      const mes = String(data.getMonth() + 1).padStart(2, '0');
+      const dia = String(data.getDate()).padStart(2, '0');
+      return ano + '-' + mes + '-' + dia;
+    };
+
+    document.getElementById('relatorio-inicio').value = formatarData(primeiroDia);
+    document.getElementById('relatorio-fim').value = formatarData(hoje);
+  }
+
+  async function carregarRelatorio() {
+    if (!atual) return;
+
+    const inicio = document.getElementById('relatorio-inicio').value;
+    const fim = document.getElementById('relatorio-fim').value;
+    const resultado = document.getElementById('resultado-relatorio');
+
+    if (inicio && fim && inicio > fim) {
+      toast('A data inicial não pode ser posterior à data final.', true);
+      return;
+    }
+
+    const parametros = new URLSearchParams();
+    if (inicio) parametros.set('inicio', inicio);
+    if (fim) parametros.set('fim', fim);
+
+    resultado.innerHTML = '<p class="suave">Carregando relatório...</p>';
+
+    const relatorio = await api.get(
+      '/api/v1/restaurantes/' + atual.id + '/relatorio-vendas?' + parametros
+    );
+
+    resultado.innerHTML =
+      '<div class="cartao">' +
+        '<h3>Pedidos entregues</h3>' +
+        '<p style="font-size:1.8rem;font-weight:800">' + relatorio.pedidosEntregues + '</p>' +
+      '</div>' +
+      '<div class="cartao">' +
+        '<h3>Faturamento total</h3>' +
+        '<p style="font-size:1.8rem;font-weight:800">' + moeda(relatorio.faturamento) + '</p>' +
+      '</div>' +
+      '<div class="cartao">' +
+        '<h3>Ticket médio</h3>' +
+        '<p style="font-size:1.8rem;font-weight:800">' + moeda(relatorio.ticketMedio) + '</p>' +
+      '</div>' +
+      '<p class="suave pequeno" style="grid-column:1/-1">Período consultado: ' +
+        esc(relatorio.inicio) + ' até ' + esc(relatorio.fim) + '</p>';
+  }
+
+  const btnAtualizarRelatorio = document.getElementById('btn-atualizar-relatorio');
+  btnAtualizarRelatorio.addEventListener('click', () =>
+    comBotao(btnAtualizarRelatorio, carregarRelatorio)
+  );
 
   // ---------- Cardápio ----------
   const formProduto = document.getElementById('form-produto');
