@@ -6,24 +6,117 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/estilo.css">
-  <title>SaborJá — Minhas entregas</title>
+  <title>SaborJá — Entregador</title>
 </head>
 <body>
 <header id="topo"></header>
-<main style="max-width:760px">
-  <div class="cartao vazio">
-    <div class="emoji-capa">🚧</div>
-    <h1>Minhas entregas</h1>
-    <p>Esta tela ainda está em desenvolvimento. Consulte a issue correspondente no GitHub.</p>
-    <p class="suave pequeno">Escopo: Cadastro do entregador (CPF, veículo e placa), disponibilidade e lista de entregas com os botões <b>Retirei o pedido</b> e <b>Confirmar entrega</b>.</p>
+<main>
+  <div class="cabecalho-pagina">
+    <div><h1>Minhas entregas</h1><p class="suave">Fique disponível, retire os pedidos e confirme a entrega.</p></div>
+    <button id="btn-atualizar" class="secundario">↻ Atualizar</button>
+  </div>
+  <div class="duas-colunas">
+    <section id="lista-entregas" class="grade"></section>
+    <aside class="cartao fixo">
+      <h2>Meu cadastro</h2>
+      <div id="disponibilidade" style="margin-bottom:1rem"></div>
+      <form id="form-entregador">
+        <div class="campo"><label>CPF</label><input name="cpf" required maxlength="14" placeholder="000.000.000-00"></div>
+        <div class="campo"><label>Veículo</label>
+          <select name="veiculo"><option value="MOTO">Moto</option><option value="BICICLETA">Bicicleta</option><option value="CARRO">Carro</option></select></div>
+        <div class="campo"><label>Placa (não se aplica a bicicleta)</label><input name="placa" maxlength="8"></div>
+        <button type="submit" id="btn-salvar">Salvar cadastro</button>
+      </form>
+    </aside>
   </div>
 </main>
 
 <script src="js/api.js"></script>
 <script src="js/ui.js"></script>
 <script>
-  // TODO (issue no GitHub): implementar a tela consumindo a API REST.
-  SaborJa.exigirLogin(['ENTREGADOR']);
+(function () {
+  const S = SaborJa;
+  const { api, esc, moeda, toast, erro, comBotao, lerFormulario, preencherFormulario } = S;
+  S.exigirLogin(['ENTREGADOR']);
+
+  const form = document.getElementById('form-entregador');
+  const lista = document.getElementById('lista-entregas');
+  let cadastro = null;
+
+  async function carregarCadastro() {
+    try {
+      cadastro = await api.get('/api/v1/entregadores/me');
+      preencherFormulario(form, cadastro);
+    } catch (e) {
+      if (e.status !== 404) throw e;
+      cadastro = null;
+    }
+    desenharDisponibilidade();
+    await carregarEntregas();
+  }
+
+  function desenharDisponibilidade() {
+    const caixa = document.getElementById('disponibilidade');
+    if (!cadastro) {
+      caixa.innerHTML = '<p class="suave">Complete seu cadastro para receber entregas.</p>';
+      return;
+    }
+    caixa.innerHTML = (cadastro.disponivel ? '<span class="etiqueta ok">Disponível</span>' : '<span class="etiqueta">Indisponível</span>') +
+      ' <button class="pequeno secundario" id="btn-disponivel">' + (cadastro.disponivel ? 'Ficar indisponível' : 'Ficar disponível') + '</button>';
+    const b = document.getElementById('btn-disponivel');
+    b.addEventListener('click', () => comBotao(b, async () => {
+      cadastro = await api.patch('/api/v1/entregadores/me/disponibilidade', { disponivel: !cadastro.disponivel });
+      desenharDisponibilidade();
+    }));
+  }
+
+  async function carregarEntregas() {
+    if (!cadastro) {
+      lista.innerHTML = '<div class="cartao vazio">Cadastre CPF e veículo ao lado para começar.</div>';
+      return;
+    }
+    const entregas = await api.get('/api/v1/entregadores/me/entregas');
+    lista.innerHTML = entregas.length === 0 ? '<div class="cartao vazio">Nenhuma entrega atribuída a você ainda.</div>'
+      : entregas.map((p) => {
+          let acao = '';
+          if (p.status === 'EM_PREPARO') acao = '<button data-id="' + p.id + '" data-status="SAIU_PARA_ENTREGA">Retirei o pedido</button>';
+          if (p.status === 'SAIU_PARA_ENTREGA') acao = '<button data-id="' + p.id + '" data-status="ENTREGUE">Confirmar entrega</button>';
+          const cobrar = p.pagamento.forma === 'DINHEIRO' && p.pagamento.status === 'PENDENTE'
+            ? '<p class="etiqueta alerta">Cobrar ' + moeda(p.valorTotal) + ' em dinheiro</p>' : '';
+          return '<div class="cartao"><div class="pedido-cabecalho"><div><h3>Pedido #' + p.id + ' · ' + esc(p.restauranteNome) + '</h3>' +
+            '<div class="suave pequeno">' + S.dataHora(p.dataHora) + '</div></div>' + S.etiquetaStatus(p.status) + '</div>' +
+            '<p>📍 <b>' + esc(p.enderecoEntrega) + '</b><br>👤 ' + esc(p.clienteNome) + '</p>' + cobrar +
+            (p.observacao ? '<p class="pequeno">📝 ' + esc(p.observacao) + '</p>' : '') +
+            (acao ? '<div class="acoes">' + acao + '</div>' : '') + '</div>';
+        }).join('');
+  }
+
+  lista.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-status]');
+    if (!b) return;
+    comBotao(b, async () => {
+      await api.patch('/api/v1/pedidos/' + b.dataset.id + '/status', { status: b.dataset.status });
+      toast(b.dataset.status === 'ENTREGUE' ? 'Entrega concluída!' : 'Boa entrega!');
+      await carregarEntregas();
+    });
+  });
+
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const d = lerFormulario(form);
+    comBotao(ev.submitter, async () => {
+      cadastro = cadastro ? await api.put('/api/v1/entregadores/me', d) : await api.post('/api/v1/entregadores', d);
+      toast('Cadastro salvo.');
+      preencherFormulario(form, cadastro);
+      desenharDisponibilidade();
+      await carregarEntregas();
+    });
+  });
+
+  const btnAtualizar = document.getElementById('btn-atualizar');
+  btnAtualizar.addEventListener('click', () => comBotao(btnAtualizar, carregarCadastro));
+  carregarCadastro().catch(erro);
+})();
 </script>
 </body>
 </html>

@@ -250,8 +250,7 @@
     if (fim) p.set('fim', fim);
     const [pedidos, disponiveis] = await Promise.all([
       api.get('/api/v1/restaurantes/' + atual.id + '/pedidos?' + p),
-      // TODO (issue "Módulo Entregadores"): GET /api/v1/entregadores/disponiveis ainda não existe na API
-      api.get('/api/v1/entregadores/disponiveis').catch(() => []),
+      api.get('/api/v1/entregadores/disponiveis'),
     ]);
     entregadores = disponiveis;
     const lista = document.getElementById('lista-pedidos');

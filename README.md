@@ -84,7 +84,7 @@ Nenhuma credencial fica versionada (RNF10).
 | Meus pedidos | `pedidos.html` | cliente | histórico, pagamento simulado, cancelamento e avaliação |
 | Endereços | `enderecos.html` | cliente | **CRUD completo** de endereços + endereço principal |
 | Painel do restaurante | `painel.html` | restaurante | **CRUD completo** de produtos e do restaurante, abrir/fechar, pedidos recebidos (confirmar, preparo, atribuir entregador) · 🚧 aba Relatório |
-| Entregas | `entregador.html` | entregador | 🚧 em desenvolvimento: cadastro, disponibilidade, retirar e concluir entregas |
+| Entregas | `entregador.html` | entregador | cadastro, disponibilidade, retirar e concluir entregas |
 | Administração | `admin.html` | admin | 🚧 em desenvolvimento: CRUD de categorias, ativar/desativar usuários |
 | Meu perfil | `perfil.html` | todos | 🚧 a criar: consultar e editar o próprio perfil |
 
@@ -103,7 +103,7 @@ remoções retornam `204`.
 | Restaurantes | `GET /restaurantes?nome=&categoriaId=&apenasAbertos=&page=&size=` · `GET /{id}` · `GET /meus` · `POST` · `PUT /{id}` · `DELETE /{id}` · `PATCH /{id}/abertura` · `GET /{id}/avaliacoes` · `GET /{id}/pedidos?status=&inicio=&fim=` · 🚧 `GET /{id}/relatorio-vendas?inicio=&fim=` | leitura pública / escrita do responsável |
 | Produtos | `GET /restaurantes/{id}/produtos[?incluirIndisponiveis=true]` · `GET /{produtoId}` · `POST` · `PUT /{produtoId}` · `PATCH /{produtoId}/disponibilidade` · `DELETE /{produtoId}` | leitura pública / escrita do responsável |
 | Pedidos | `POST /pedidos` · `GET /pedidos` (histórico) · `GET /pedidos/{id}` · `PATCH /{id}/status` · `POST /{id}/cancelamento` · `PATCH /{id}/pagamento` · `PATCH /{id}/entregador` · `POST /{id}/avaliacao` | conforme o papel no pedido |
-| Entregadores | 🚧 `POST /entregadores` · `GET`/`PUT /entregadores/me` · `PATCH /me/disponibilidade` · `GET /me/entregas` · `GET /entregadores/disponiveis` | ENTREGADOR / RESTAURANTE |
+| Entregadores | `POST /entregadores` · `GET`/`PUT /entregadores/me` · `PATCH /me/disponibilidade` · `GET /me/entregas` · `GET /entregadores/disponiveis` | ENTREGADOR / RESTAURANTE |
 
 ### Regras de negócio aplicadas na API
 
