@@ -97,6 +97,34 @@ class ApiIntegracaoTest {
     }
 
     @Test
+    void crudCompletoDeCategoriasComControleDePerfil() throws Exception {
+        String admin = token("admin@saborja.com");
+        String cliente = token("cliente@saborja.com");
+        String corpo = "{\"nome\":\"Vegana\",\"descricao\":\"Sem ingredientes de origem animal\"}";
+
+        mvc.perform(post("/api/v1/categorias").contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(comToken(post("/api/v1/categorias"), cliente).content(corpo))
+                .andExpect(status().isForbidden());
+
+        MvcResult criada = mvc.perform(comToken(post("/api/v1/categorias"), admin).content(corpo))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists(HttpHeaders.LOCATION))
+                .andReturn();
+        long id = ler(criada).get("id").asLong();
+
+        mvc.perform(get("/api/v1/categorias/" + id)).andExpect(jsonPath("$.nome").value("Vegana"));
+        mvc.perform(comToken(put("/api/v1/categorias/" + id), admin)
+                        .content("{\"nome\":\"Vegana e Vegetariana\",\"descricao\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Vegana e Vegetariana"));
+        mvc.perform(comToken(post("/api/v1/categorias"), admin).content("{\"nome\":\"pizza\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(comToken(delete("/api/v1/categorias/" + id), admin)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/categorias/" + id)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void crudCompletoDeProdutosRespeitaDonoDoRestaurante() throws Exception {
         String dono = token("restaurante@saborja.com");
         String outroDono = token("restaurante2@saborja.com");

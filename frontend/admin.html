@@ -10,20 +10,130 @@
 </head>
 <body>
 <header id="topo"></header>
-<main style="max-width:760px">
-  <div class="cartao vazio">
-    <div class="emoji-capa">🚧</div>
-    <h1>Administração</h1>
-    <p>Esta tela ainda está em desenvolvimento. Consulte a issue correspondente no GitHub.</p>
-    <p class="suave pequeno">Escopo: CRUD de categorias de culinária e lista paginada de usuários com ativar/desativar conta.</p>
+<main>
+  <div class="cabecalho-pagina">
+    <div><h1>Administração</h1><p class="suave">Categorias de culinária e contas de usuários.</p></div>
+  </div>
+
+  <!-- CRUD de categorias (RF05) -->
+  <h2>Categorias</h2>
+  <div class="duas-colunas" style="margin-bottom:2rem">
+    <div class="cartao">
+      <table>
+        <thead><tr><th>Nome</th><th>Descrição</th><th class="numero">Ações</th></tr></thead>
+        <tbody id="tabela-categorias"></tbody>
+      </table>
+    </div>
+    <aside class="cartao">
+      <h3 id="titulo-categoria">Nova categoria</h3>
+      <form id="form-categoria">
+        <div class="campo"><label>Nome</label><input name="nome" required maxlength="60"></div>
+        <div class="campo"><label>Descrição</label><input name="descricao" maxlength="255"></div>
+        <div class="acoes"><button type="submit">Salvar</button>
+          <button type="button" class="secundario" id="btn-limpar-categoria">Limpar</button></div>
+      </form>
+    </aside>
+  </div>
+
+  <!-- Usuários (RF02) -->
+  <h2>Usuários</h2>
+  <div class="cartao">
+    <table>
+      <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Desde</th><th>Situação</th><th class="numero">Ações</th></tr></thead>
+      <tbody id="tabela-usuarios"></tbody>
+    </table>
+    <div class="acoes" style="justify-content:center;margin-top:1rem">
+      <button class="secundario pequeno" id="btn-anterior">← Anterior</button>
+      <span id="info-pagina" class="suave pequeno" style="align-self:center"></span>
+      <button class="secundario pequeno" id="btn-proxima">Próxima →</button>
+    </div>
   </div>
 </main>
 
 <script src="js/api.js"></script>
 <script src="js/ui.js"></script>
 <script>
-  // TODO (issue no GitHub): implementar a tela consumindo a API REST.
-  SaborJa.exigirLogin(['ADMIN']);
+(function () {
+  const S = SaborJa;
+  const { api, esc, toast, erro, comBotao, lerFormulario, preencherFormulario } = S;
+  const eu = S.exigirLogin(['ADMIN']);
+
+  // ---------- Categorias ----------
+  const formCat = document.getElementById('form-categoria');
+  let categorias = [];
+  let categoriaEditando = null;
+
+  async function carregarCategorias() {
+    categorias = await api.get('/api/v1/categorias');
+    document.getElementById('tabela-categorias').innerHTML = categorias.length === 0
+      ? '<tr><td colspan="3" class="vazio">Nenhuma categoria.</td></tr>'
+      : categorias.map((c) => '<tr><td><b>' + esc(c.nome) + '</b></td><td class="suave">' + esc(c.descricao || '') + '</td>' +
+          '<td class="numero"><div class="acoes" style="justify-content:flex-end">' +
+          '<button class="pequeno secundario" data-editar="' + c.id + '">Editar</button>' +
+          '<button class="pequeno perigo" data-excluir="' + c.id + '">Excluir</button></div></td></tr>').join('');
+  }
+  function limparCategoria() {
+    formCat.reset();
+    categoriaEditando = null;
+    document.getElementById('titulo-categoria').textContent = 'Nova categoria';
+  }
+  document.getElementById('tabela-categorias').addEventListener('click', (ev) => {
+    const t = ev.target;
+    if (t.dataset.editar) {
+      categoriaEditando = Number(t.dataset.editar);
+      preencherFormulario(formCat, categorias.find((c) => c.id === categoriaEditando));
+      document.getElementById('titulo-categoria').textContent = 'Editar categoria';
+    } else if (t.dataset.excluir && confirm('Excluir a categoria? Ela será removida dos restaurantes.')) {
+      comBotao(t, async () => {
+        await api.del('/api/v1/categorias/' + t.dataset.excluir);
+        toast('Categoria excluída.');
+        limparCategoria();
+        await carregarCategorias();
+      });
+    }
+  });
+  formCat.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const d = lerFormulario(formCat);
+    comBotao(ev.submitter, async () => {
+      if (categoriaEditando) await api.put('/api/v1/categorias/' + categoriaEditando, d);
+      else await api.post('/api/v1/categorias', d);
+      toast('Categoria salva.');
+      limparCategoria();
+      await carregarCategorias();
+    });
+  });
+  document.getElementById('btn-limpar-categoria').addEventListener('click', limparCategoria);
+
+  // ---------- Usuários ----------
+  let pagina = 0;
+  async function carregarUsuarios() {
+    const resp = await api.get('/api/v1/usuarios?size=10&page=' + pagina);
+    document.getElementById('tabela-usuarios').innerHTML = resp.conteudo.map((u) => '<tr><td>' + esc(u.nome) + '</td><td>' +
+      esc(u.email) + '</td><td><span class="etiqueta">' + esc(u.perfil) + '</span></td><td class="pequeno">' +
+      S.dataHora(u.criadoEm) + '</td><td>' + (u.ativo ? '<span class="etiqueta ok">Ativo</span>' : '<span class="etiqueta erro">Inativo</span>') +
+      '</td><td class="numero">' + (u.id === eu.id ? '<span class="suave pequeno">você</span>'
+        : '<button class="pequeno ' + (u.ativo ? 'perigo' : 'secundario') + '" data-usuario="' + u.id + '" data-ativo="' + !u.ativo + '">' +
+          (u.ativo ? 'Desativar' : 'Reativar') + '</button>') + '</td></tr>').join('');
+    document.getElementById('info-pagina').textContent = 'Página ' + (resp.pagina + 1) + ' de ' + Math.max(resp.totalPaginas, 1);
+    document.getElementById('btn-anterior').disabled = resp.pagina === 0;
+    document.getElementById('btn-proxima').disabled = resp.pagina + 1 >= resp.totalPaginas;
+  }
+  document.getElementById('tabela-usuarios').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-usuario]');
+    if (!b) return;
+    comBotao(b, async () => {
+      await api.patch('/api/v1/usuarios/' + b.dataset.usuario + '/ativacao', { ativo: b.dataset.ativo === 'true' });
+      toast('Conta atualizada.');
+      await carregarUsuarios();
+    });
+  });
+  document.getElementById('btn-anterior').addEventListener('click', () => { pagina--; carregarUsuarios().catch(erro); });
+  document.getElementById('btn-proxima').addEventListener('click', () => { pagina++; carregarUsuarios().catch(erro); });
+
+  carregarCategorias().catch(erro);
+  carregarUsuarios().catch(erro);
+})();
 </script>
 </body>
 </html>
