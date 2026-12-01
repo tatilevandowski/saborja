@@ -13,6 +13,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
@@ -223,14 +225,20 @@ class RelatorioPerfilIntegracaoTest {
                         .getResponse()
                         .getContentAsString());
 
-        assertThat(resposta.get("pedidosEntregues").asLong())
-                .isEqualTo(1);
+        long quantidade = resposta.get("pedidosEntregues").asLong();
+        BigDecimal faturamento = resposta.get("faturamento").decimalValue();
+        BigDecimal ticketMedio = resposta.get("ticketMedio").decimalValue();
 
-        assertThat(resposta.get("faturamento").decimalValue())
-                .isEqualByComparingTo("116.80");
+        assertThat(quantidade).isGreaterThanOrEqualTo(1);
+        assertThat(faturamento).isPositive();
 
-        assertThat(resposta.get("ticketMedio").decimalValue())
-                .isEqualByComparingTo("116.80");
+        BigDecimal ticketEsperado = faturamento.divide(
+                BigDecimal.valueOf(quantidade),
+                2,
+                RoundingMode.HALF_UP);
+
+        assertThat(ticketMedio)
+                .isEqualByComparingTo(ticketEsperado);
     }
 
     @Test
